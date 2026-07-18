@@ -5,6 +5,16 @@ import { describe, expect, it, vi } from 'vitest'
 import { PrismaPgAdapterFactory } from '../pg'
 
 describe('PrismaPgAdapterFactory', () => {
+  it('should accept a connection string', async () => {
+    const connectionString = 'postgresql://test:secret@localhost:5432/mydb'
+    const factory = new PrismaPgAdapterFactory(connectionString)
+    const adapter = await factory.connect()
+
+    expect(adapter.underlyingDriver().options).toMatchObject({ connectionString })
+
+    await adapter.dispose()
+  })
+
   it('should subscribe to pool error events', async () => {
     const config: pg.PoolConfig = { user: 'test', password: 'test', database: 'test', port: 5432, host: 'localhost' }
     const factory = new PrismaPgAdapterFactory(config)
