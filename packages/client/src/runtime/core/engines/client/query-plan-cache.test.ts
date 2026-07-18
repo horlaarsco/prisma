@@ -1,6 +1,19 @@
 import { QueryPlanCache } from './query-plan-cache'
 
 describe('QueryPlanCache', () => {
+  describe('disabled cache', () => {
+    it('does not cache single or batch query plans when maxSize is zero', () => {
+      const cache = new QueryPlanCache(0)
+
+      cache.setSingle('single', { type: 'value' as const, args: null })
+      cache.setBatch('batch', { type: 'multi' as const, plans: [] })
+
+      expect(cache.getSingle('single')).toBeUndefined()
+      expect(cache.getBatch('batch')).toBeUndefined()
+      expect(cache.size).toBe(0)
+    })
+  })
+
   describe('single cache', () => {
     it('stores and retrieves entries', () => {
       const cache = new QueryPlanCache()

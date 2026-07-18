@@ -102,6 +102,13 @@ export type PrismaClientOptions = PrismaClientMutuallyExclusiveOptions & {
   transactionOptions?: Transaction.Options
 
   /**
+   * The maximum number of query plans to cache for each query-plan cache.
+   * Set to 0 to disable query-plan caching.
+   * @default 1000
+   */
+  queryPlanCacheSize?: number
+
+  /**
    * @example
    * \`\`\`
    * // Defaults to stdout
@@ -424,6 +431,7 @@ constructor() {
             timeout: options.transactionOptions?.timeout ?? 5000,
             isolationLevel: options.transactionOptions?.isolationLevel,
           },
+          queryPlanCacheSize: options.queryPlanCacheSize,
           logEmitter,
           adapter,
           accelerateUrl: options.accelerateUrl,
