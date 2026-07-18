@@ -615,6 +615,15 @@ export type TransactionClient = Omit<Prisma.DefaultPrismaClient, ${transactionCl
           `),
     )
 
+    clientOptions.add(
+      ts.property('queryPlanCacheSize', ts.numberType).optional().setDocComment(ts.docComment`
+        The maximum number of query plans to cache for each query-plan cache.
+        Set to 0 to disable query-plan caching.
+
+        @default 1000
+      `),
+    )
+
     if (
       // We don't support a custom adapter with MongoDB for now.
       this.internalDatasources.some((d) => d.provider !== 'mongodb')

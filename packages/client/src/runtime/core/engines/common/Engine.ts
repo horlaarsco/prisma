@@ -121,6 +121,7 @@ export interface EngineConfig {
   activeProvider?: string
   logEmitter: LogEmitter
   transactionOptions: Transaction.Options
+  queryPlanCacheSize?: number
 
   /**
    * Instance of a Driver Adapter, e.g., like one provided by `@prisma/adapter-pg`.

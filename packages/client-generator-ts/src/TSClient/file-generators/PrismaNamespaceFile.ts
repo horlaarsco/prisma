@@ -246,6 +246,15 @@ function buildClientOptions(context: GenerateContext) {
   )
 
   otherOptions.add(
+    ts.property('queryPlanCacheSize', ts.numberType).optional().setDocComment(ts.docComment`
+      The maximum number of query plans to cache for each query-plan cache.
+      Set to 0 to disable query-plan caching.
+
+      @default 1000
+    `),
+  )
+
+  otherOptions.add(
     ts.property('omit', ts.namedType('GlobalOmitConfig')).optional().setDocComment(ts.docComment`
         Global configuration for omitting model fields by default.
 

@@ -25,6 +25,10 @@ export class QueryPlanCache {
   }
 
   setSingle(key: string, plan: QueryPlanNode): void {
+    if (this.#maxSize === 0) {
+      return
+    }
+
     if (this.#singleCache.has(key)) {
       // Update existing entry (also moves to end for LRU)
       this.#singleCache.delete(key)
@@ -54,6 +58,10 @@ export class QueryPlanCache {
   }
 
   setBatch(key: string, response: BatchResponse): void {
+    if (this.#maxSize === 0) {
+      return
+    }
+
     if (this.#batchCache.has(key)) {
       // Update existing entry (also moves to end for LRU)
       this.#batchCache.delete(key)

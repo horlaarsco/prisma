@@ -220,3 +220,18 @@ describe('comments option', () => {
     `)
   })
 })
+
+describe('queryPlanCacheSize option', () => {
+  test.each([0, 1, 1000])('accepts %s', (queryPlanCacheSize) => {
+    expect.assertions(0)
+    validatePrismaClientOptions({ adapter: {} as any, queryPlanCacheSize }, config)
+  })
+
+  test.each([-1, 1.5, '100'])('rejects %s', (queryPlanCacheSize) => {
+    expect(() =>
+      validatePrismaClientOptions({ adapter: {} as any, queryPlanCacheSize } as unknown as PrismaClientOptions, config),
+    ).toThrow(
+      `Invalid value ${JSON.stringify(queryPlanCacheSize)} for "queryPlanCacheSize" provided to PrismaClient constructor. Expected a non-negative integer.`,
+    )
+  })
+})

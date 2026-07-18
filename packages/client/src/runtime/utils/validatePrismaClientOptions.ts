@@ -11,6 +11,7 @@ const knownProperties = [
   'accelerateUrl',
   'log',
   'transactionOptions',
+  'queryPlanCacheSize',
   'omit',
   'comments',
   '__internal',
@@ -136,6 +137,17 @@ const validators: {
     if (timeout != null && timeout <= 0) {
       throw new PrismaClientConstructorValidationError(
         `Invalid value ${timeout} for timeout in "transactionOptions" provided to PrismaClient constructor. timeout needs to be greater than 0`,
+      )
+    }
+  },
+  queryPlanCacheSize: (queryPlanCacheSize) => {
+    if (queryPlanCacheSize === undefined) {
+      return
+    }
+
+    if (!Number.isInteger(queryPlanCacheSize) || queryPlanCacheSize < 0) {
+      throw new PrismaClientConstructorValidationError(
+        `Invalid value ${JSON.stringify(queryPlanCacheSize)} for "queryPlanCacheSize" provided to PrismaClient constructor. Expected a non-negative integer.`,
       )
     }
   },
