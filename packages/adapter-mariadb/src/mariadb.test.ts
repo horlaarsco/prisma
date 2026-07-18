@@ -1,6 +1,44 @@
-import { describe, expect, test } from 'vitest'
+import type * as mariadb from 'mariadb'
+import { describe, expect, test, vi } from 'vitest'
 
-import { inferCapabilities, PrismaMariaDbAdapterFactory, rewriteConnectionString } from './mariadb'
+import {
+  inferCapabilities,
+  normalizeConnectionConfig,
+  PrismaMariaDbAdapter,
+  PrismaMariaDbAdapterFactory,
+  rewriteConnectionString,
+} from './mariadb'
+
+const query = { sql: 'SELECT 1', args: [], argTypes: [] }
+
+function mockPool() {
+  const execute = vi.fn().mockResolvedValue([])
+  const query = vi.fn().mockResolvedValue([])
+  const pool = { execute, query } as unknown as mariadb.Pool
+  return { execute, pool, query }
+}
+
+describe('protocol selection', () => {
+  test('uses the binary protocol by default', async () => {
+    const { execute, pool, query: textQuery } = mockPool()
+    const adapter = new PrismaMariaDbAdapter(pool, { supportsRelationJoins: false })
+
+    await adapter.queryRaw(query)
+
+    expect(execute).toHaveBeenCalledOnce()
+    expect(textQuery).not.toHaveBeenCalled()
+  })
+
+  test('uses the text protocol when configured', async () => {
+    const { execute, pool, query: textQuery } = mockPool()
+    const adapter = new PrismaMariaDbAdapter(pool, { supportsRelationJoins: false }, { useTextProtocol: true })
+
+    await adapter.queryRaw(query)
+
+    expect(textQuery).toHaveBeenCalledOnce()
+    expect(execute).not.toHaveBeenCalled()
+  })
+})
 
 describe.each([
   ['8.0.12', { supportsRelationJoins: false }],
@@ -36,6 +74,35 @@ describe('rewriteConnectionString', () => {
       database: 'db',
     }
     expect(rewriteConnectionString(config)).toBe(config)
+  })
+})
+
+describe('normalizeConnectionConfig', () => {
+  test('disables the prepare cache by default for configuration objects', () => {
+    expect(normalizeConnectionConfig({ host: 'localhost', connectionLimit: 12 })).toEqual({
+      host: 'localhost',
+      connectionLimit: 12,
+      prepareCacheLength: 0,
+    })
+  })
+
+  test('preserves an explicit prepare cache length', () => {
+    expect(normalizeConnectionConfig({ host: 'localhost', prepareCacheLength: 42 })).toEqual({
+      host: 'localhost',
+      prepareCacheLength: 42,
+    })
+  })
+
+  test('rewrites mysql URLs and disables the prepare cache by default', () => {
+    expect(normalizeConnectionConfig('mysql://user:password@localhost:3306/database?connectionLimit=10')).toBe(
+      'mariadb://user:password@localhost:3306/database?connectionLimit=10&prepareCacheLength=0',
+    )
+  })
+
+  test('preserves an explicit prepare cache length in URLs', () => {
+    expect(normalizeConnectionConfig('mariadb://user:password@localhost/database?prepareCacheLength=42')).toBe(
+      'mariadb://user:password@localhost/database?prepareCacheLength=42',
+    )
   })
 })
 
