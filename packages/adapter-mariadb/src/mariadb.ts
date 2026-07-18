@@ -22,7 +22,10 @@ class MariaDbQueryable<Connection extends mariadb.Pool | mariadb.Connection> imp
   readonly provider = 'mysql'
   readonly adapterName = packageName
 
-  constructor(protected client: Connection) {}
+  constructor(
+    protected client: Connection,
+    private readonly useTextProtocol = false,
+  ) {}
 
   async queryRaw(query: SqlQuery): Promise<SqlResultSet> {
     const tag = '[js::query_raw]'
@@ -63,7 +66,10 @@ class MariaDbQueryable<Connection extends mariadb.Pool | mariadb.Connection> imp
         typeCast,
       }
       const values = args.map((arg, i) => mapArg(arg, query.argTypes[i]))
-      // We intentionally use `execute` here, because it uses the binary protocol, unlike `query`.
+      if (this.useTextProtocol) {
+        return await this.client.query(req, values)
+      }
+
       return await this.client.execute(req, values)
     } catch (e) {
       const error = e as Error
@@ -83,9 +89,10 @@ class MariaDbTransaction extends MariaDbQueryable<mariadb.Connection> implements
   constructor(
     readonly conn: mariadb.Connection,
     readonly options: TransactionOptions,
+    useTextProtocol: boolean,
     readonly cleanup?: () => void,
   ) {
-    super(conn)
+    super(conn, useTextProtocol)
   }
 
   async commit(): Promise<void> {
@@ -130,6 +137,7 @@ class MariaDbTransaction extends MariaDbQueryable<mariadb.Connection> implements
 export type PrismaMariadbOptions = {
   database?: string
   onConnectionError?: (err: mariadb.SqlError) => void
+  useTextProtocol?: boolean
 }
 
 export type Capabilities = {
@@ -142,7 +150,7 @@ export class PrismaMariaDbAdapter extends MariaDbQueryable<mariadb.Pool> impleme
     private readonly capabilities: Capabilities,
     private readonly options?: PrismaMariadbOptions,
   ) {
-    super(client)
+    super(client, options?.useTextProtocol)
   }
 
   executeScript(_script: string): Promise<void> {
@@ -176,7 +184,7 @@ export class PrismaMariaDbAdapter extends MariaDbQueryable<mariadb.Pool> impleme
     }
 
     try {
-      const tx = new MariaDbTransaction(conn, options, cleanup)
+      const tx = new MariaDbTransaction(conn, options, this.options?.useTextProtocol ?? false, cleanup)
       if (isolationLevel) {
         await tx.executeRaw({
           sql: `SET TRANSACTION ISOLATION LEVEL ${isolationLevel}`,
@@ -212,7 +220,7 @@ export class PrismaMariaDbAdapterFactory implements SqlDriverAdapterFactory {
   #options?: PrismaMariadbOptions
 
   constructor(config: mariadb.PoolConfig | string, options?: PrismaMariadbOptions) {
-    this.#config = rewriteConnectionString(config)
+    this.#config = normalizeConnectionConfig(config)
     this.#options = options
   }
 
@@ -290,6 +298,28 @@ export function rewriteConnectionString(config: mariadb.PoolConfig | string): ma
   }
 
   return config.replace(/^mysql:\/\//, 'mariadb://')
+}
+
+export function normalizeConnectionConfig(config: mariadb.PoolConfig | string): mariadb.PoolConfig | string {
+  const rewrittenConfig = rewriteConnectionString(config)
+
+  if (typeof rewrittenConfig !== 'string') {
+    return {
+      ...rewrittenConfig,
+      prepareCacheLength: rewrittenConfig.prepareCacheLength ?? 0,
+    }
+  }
+
+  try {
+    const url = new URL(rewrittenConfig)
+    if (!url.searchParams.has('prepareCacheLength')) {
+      url.searchParams.set('prepareCacheLength', '0')
+    }
+    return url.toString()
+  } catch {
+    // Let the driver parse the input so connect() can sanitize its credential-bearing error.
+    return rewrittenConfig
+  }
 }
 
 type ArrayModeResult = unknown[][] & { meta?: mariadb.FieldInfo[]; affectedRows?: number; insertId?: BigInt }
