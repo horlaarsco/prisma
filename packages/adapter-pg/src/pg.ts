@@ -101,10 +101,12 @@ class PgQueryable<ClientT extends StdClient | TransactionClient> implements SqlQ
   private async performIO(query: SqlQuery): Promise<pg.QueryArrayResult<any>> {
     const { sql, args } = query
     const values = args.map((arg, i) => mapArg(arg, query.argTypes[i]))
+    const name = this.pgOptions?.statementNameGenerator?.(sql)
 
     try {
       const result = await this.client.query(
         {
+          ...(name !== undefined ? { name } : {}),
           text: sql,
           values,
           rowMode: 'array',
@@ -176,9 +178,11 @@ export type PrismaPgOptions = {
   onPoolError?: (err: Error) => void
   onConnectionError?: (err: Error) => void
   userDefinedTypeParser?: UserDefinedTypeParser
+  statementNameGenerator?: StatementNameGenerator
 }
 
 export type UserDefinedTypeParser = (oid: number, value: unknown, adapter: SqlQueryable) => Promise<unknown>
+export type StatementNameGenerator = (sql: string) => string
 
 export class PrismaPgAdapter extends PgQueryable<StdClient> implements SqlDriverAdapter {
   constructor(
@@ -186,7 +190,7 @@ export class PrismaPgAdapter extends PgQueryable<StdClient> implements SqlDriver
     protected readonly pgOptions?: PrismaPgOptions,
     private readonly release?: () => Promise<void>,
   ) {
-    super(client)
+    super(client, pgOptions)
   }
 
   async startTransaction(isolationLevel?: IsolationLevel): Promise<Transaction> {

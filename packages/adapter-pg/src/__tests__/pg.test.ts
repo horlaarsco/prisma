@@ -4,6 +4,14 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { PrismaPgAdapterFactory } from '../pg'
 
+const sqlQuery = { sql: 'SELECT 1', args: [], argTypes: [] }
+
+function mockPoolQuery(pool: pg.Pool) {
+  const query = vi.fn().mockResolvedValue({ fields: [], rows: [], rowCount: 0 })
+  pool.query = query
+  return query
+}
+
 describe('PrismaPgAdapterFactory', () => {
   it('should subscribe to pool error events', async () => {
     const config: pg.PoolConfig = { user: 'test', password: 'test', database: 'test', port: 5432, host: 'localhost' }
@@ -108,5 +116,35 @@ describe('PrismaPgAdapterFactory', () => {
     expect(mockConnection.listenerCount('error')).toEqual(0)
 
     await adapter.dispose()
+  })
+})
+
+describe('statementNameGenerator', () => {
+  it('uses unnamed queries by default', async () => {
+    const pool = new pg.Pool()
+    const query = mockPoolQuery(pool)
+    const adapter = await new PrismaPgAdapterFactory(pool).connect()
+
+    await adapter.executeRaw(sqlQuery)
+
+    const [queryConfig] = query.mock.calls[0]
+    expect(queryConfig).not.toHaveProperty('name')
+    await adapter.dispose()
+    await pool.end()
+  })
+
+  it('adds the generated statement name to the pg query config', async () => {
+    const pool = new pg.Pool()
+    const query = mockPoolQuery(pool)
+    const statementNameGenerator = vi.fn((sql: string) => `statement:${sql}`)
+    const adapter = await new PrismaPgAdapterFactory(pool, { statementNameGenerator }).connect()
+
+    await adapter.executeRaw(sqlQuery)
+
+    expect(statementNameGenerator).toHaveBeenCalledWith(sqlQuery.sql)
+    const [queryConfig] = query.mock.calls[0]
+    expect(queryConfig).toHaveProperty('name', `statement:${sqlQuery.sql}`)
+    await adapter.dispose()
+    await pool.end()
   })
 })
